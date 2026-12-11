@@ -1,41 +1,39 @@
 # AI-zilla
 
-AI-zilla is a unified AI command dashboard for routing work across model providers, prompt presets, and image generation flows.
+A Next.js dashboard that puts several language models behind one chat box. You type a command, optionally tagged with the provider, and the app routes it: OpenRouter for hosted models, a local WebLLM model that runs in the browser with no key, a reasoning persona, and an image path.
 
-## What is built
+## How routing works
 
-- Next.js App Router application
-- Dashboard-first interface with agent status, prompt library, workflow lanes, and command arena
-- Streaming command route at `/api/zilla-command`
-- Free local browser AI through WebLLM with background model preload on WebGPU-capable devices
-- BYOK OpenRouter support for text tasks
-- Pollinations image URL generation for `@pollinations-img` requests
-- Extreme build-prompt system prompting with a copy-paste Markdown code block section
-- Provider errors are surfaced directly; no fake placeholder model output is returned
+`lib/zilla.ts` parses a tag anywhere in the message:
 
-## Run locally
+| Tag | Where it goes |
+| --- | --- |
+| `@openrouter` (default, no tag needed) | OpenRouter chat completions, streamed back to the page |
+| `@nyok` | same endpoint with a strict reasoning/architecture system prompt |
+| `@local` or `@webllm` | WebLLM in the browser, default model `Llama-3.2-1B-Instruct-q4f32_1-MLC`, no API key |
+| `@pollinations-img` | the model turns the request into an image prompt, the page renders it from Pollinations |
+
+## Files
+
+- `app/page.tsx` - mounts the dashboard
+- `components/zilla-dashboard.tsx` - the UI: agent list, prompt box, streamed replies
+- `store/zilla-store.ts` - Zustand store (agents, recent prompts)
+- `lib/zilla.ts` - tag parsing, system prompts, Pollinations URL building
+- `lib/local-llm.ts` - loads the WebLLM engine once and reuses it
+- `app/api/zilla-command/route.ts` - server route, streams the model response as SSE
+- `BUILD_PLAN.md` - the original plan; it describes more than is built
+
+## Run it
 
 ```bash
 npm install
+cp .env.example .env.local     # set OPENROUTER_API_KEY, optional OPENROUTER_MODEL, POLLINATIONS_API_KEY
 npm run dev
 ```
 
-Open `http://localhost:3000`.
+## What it does not do
 
-## Command Tags
-
-- `@local` or `@webllm`: free in-browser generation through WebLLM
-- `@openrouter` or `@nyok`: text generation through OpenRouter-compatible chat completions
-- `@pollinations-img`: image generation through Pollinations image endpoint
-
-The app starts loading `Llama-3.2-1B-Instruct-q4f32_1-MLC` in the browser after launch. This requires a WebGPU-capable browser. If WebGPU is unavailable, use OpenRouter/BYOK for real AI-generated text output.
-
-## Environment
-
-You can enter keys in the UI, or set server defaults:
-
-```bash
-OPENROUTER_API_KEY=
-OPENROUTER_MODEL=openai/gpt-4.1-mini
-POLLINATIONS_API_KEY=
-```
+- No accounts, no saved history: refresh and the conversation is gone.
+- No tests, and no rate limiting or error UI around provider failures.
+- The local model downloads roughly a gigabyte into the browser on first use.
+- `@nyok` assumes a NYOK-compatible endpoint on the OpenRouter key path; there is no separate NYOK key field.
